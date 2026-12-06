@@ -16,6 +16,9 @@
 	<property file="${dir.installer}/ant/ant.properties" />
 	<property file="${dir.source}/org/openfilebot/Settings.properties" />
 
+	<!-- JavaFX native classifier: linux, win, mac, mac-aarch64 -->
+	<property name="javafx.classifier" value="linux" />
+
 	<!-- define output paths -->
 	<property name="dir.cache" location="${basedir}/cache" />
 
@@ -78,9 +81,14 @@
 		<ivy:retrieve pattern="${dir.lib}/ivy/[type]/[artifact].[ext]" />
 
 		<antcall target="resolve-import-native">
+			<param name="arch" value="mac-arm64" />
+			<param name="arch.jna" value="darwin-aarch64" />
+			<param name="arch.7zj" value="AllMac" />
+		</antcall>
+		<antcall target="resolve-import-native">
 			<param name="arch" value="mac-x86_64" />
-			<param name="arch.jna" value="darwin" />
-			<param name="arch.7zj" value="Mac-x86_64" />
+			<param name="arch.jna" value="darwin-x86-64" />
+			<param name="arch.7zj" value="AllMac" />
 		</antcall>
 		<antcall target="resolve-import-native">
 			<param name="arch" value="win32-x64" />
@@ -100,7 +108,7 @@
 		<antcall target="resolve-import-native">
 			<param name="arch" value="linux-armv7l" />
 			<param name="arch.jna" value="linux-arm" />
-			<param name="arch.7zj" value="linux-arm" />
+			<param name="arch.7zj" value="Linux-armv7" />
 		</antcall>
 		<antcall target="resolve-import-native">
 			<param name="arch" value="linux-armv8" />
@@ -814,6 +822,13 @@
 	</target>
 
 
+	<target name="mac" description="Build macOS app bundle, DMG and portable package" depends="fatjar">
+		<exec executable="${dir.installer}/mac/package.sh" failonerror="yes">
+			<env key="VERSION" value="${build.version}" />
+		</exec>
+	</target>
+
+
 	<target name="spk" description="Build Synology NAS package" depends="revision">
 		<spk destdir="${dir.dist}" name="${package.name}" version="${build.version}" arch="noarch" compression="xz">
 			<info name="displayname" value="${application.name}" />
@@ -955,6 +970,21 @@
 	</target>
 
 
+	<condition property="test.native.dir" value="${dir.lib}/native/mac-arm64">
+		<and>
+			<os family="mac" />
+			<or>
+				<equals arg1="${os.arch}" arg2="aarch64" />
+				<equals arg1="${os.arch}" arg2="arm64" />
+			</or>
+		</and>
+	</condition>
+	<condition property="test.native.dir" value="${dir.lib}/native/mac-x86_64">
+		<and>
+			<os family="mac" />
+			<equals arg1="${os.arch}" arg2="x86_64" />
+		</and>
+	</condition>
 	<property name="test.native.dir" location="${dir.lib}/native/linux-amd64" />
 
 

@@ -117,16 +117,11 @@ jobs:
         shell: pwsh
         run: choco install ant --no-progress -y
 
-      - name: Switch JavaFX classifier to Windows
-        shell: pwsh
-        run: |
-          (Get-Content ivy.xml -Raw).Replace('m:classifier="linux"', 'm:classifier="win"') | Set-Content ivy.xml -NoNewline
-
       - name: Build fatjar and test classes
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/org/apache/ivy/ivy/2.5.2/ivy-2.5.2.jar" -OutFile "ivy.jar"
-          & ant -lib ivy.jar clean resolve fatjar test-compile
+          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/org/apache/ivy/ivy/2.5.3/ivy-2.5.3.jar" -OutFile "ivy.jar"
+          & ant -Djavafx.classifier=win -lib ivy.jar clean resolve fatjar test-compile
           if ($LASTEXITCODE -ne 0) { throw "ant failed with exit code $LASTEXITCODE" }
 
       - name: Run MediaInfo tests against the bundled Windows MediaInfo.dll
@@ -201,3 +196,38 @@ jobs:
           name: openfilebot-portable-win64-${{ github.sha }}
           if-no-files-found: error
           path: dist/*-portable-win64.zip
+
+  macos-portable:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Ant and Ivy
+        run: |
+          ant -version >/dev/null 2>&1 || brew install ant
+          curl -fL -o ivy.jar https://repo1.maven.org/maven2/org/apache/ivy/ivy/2.5.3/ivy-2.5.3.jar
+
+      - name: Build fatjar and macOS packages
+        run: |
+          chmod +x installer/mac/package.sh
+          ant -Djavafx.classifier=mac-aarch64 -lib ivy.jar clean resolve mac
+
+      - name: Upload macOS packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: openfilebot-macos-arm64-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/*-macos-arm64.dmg
+            dist/*-portable-macos-arm64.tar.gz

@@ -74,3 +74,21 @@ gpg --verify dist/<artifact>.asc dist/<artifact>
 - Rotate signing subkeys periodically.
 - Keep a revocation certificate offline.
 - Restrict who can access CI secrets and release workflows.
+
+## 4) macOS releases
+
+macOS artifacts (`.dmg` and portable `.tar.gz`) are currently **not signed with
+an Apple Developer ID and are not notarized**. They are still covered by the
+GPG signatures produced by the release workflow, like the other platforms.
+
+Because the app is unsigned, macOS Gatekeeper may block it on first launch.
+Users can right-click the app and choose **Open**, or remove the quarantine
+attribute with:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/OpenFileBot.app
+```
+
+Adding Developer ID signing and notarization later will require an Apple
+Developer Program membership, a Developer ID Application certificate, hardened
+runtime entitlements, and `notarytool` credentials in CI.

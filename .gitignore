@@ -11,6 +11,7 @@ lib/ivy/
 *.cmd
 *.groovy
 
+!installer/mac/package.sh
 !lib/native/build-mediainfo-minimal.sh
 
 *.cer

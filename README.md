@@ -1,6 +1,6 @@
 # OpenFileBot
 
-GPL media renamer and organizer for Windows and Linux.
+GPL media renamer and organizer for Windows, Linux, and macOS (Apple Silicon).
 
 OpenFileBot is based on the latest FileBot source with GPLv3 license.
 
@@ -77,6 +77,25 @@ echo "deb [signed-by=/etc/apt/keyrings/openfilebot-archive-keyring.gpg] https://
 	| sudo tee /etc/apt/sources.list.d/openfilebot.list >/dev/null
 ```
 
+### macOS (Apple Silicon)
+
+Download the latest `openfilebot_<version>-macos-arm64.dmg` from [GitHub Releases](https://github.com/masterxq/openfilebot/releases), open the DMG, drag OpenFileBot to Applications, and launch it.
+
+The macOS build is currently unsigned. On first launch, macOS Gatekeeper may block it:
+
+- Right-click OpenFileBot in Applications and choose **Open**, then confirm.
+- Or, if macOS reports that the app is damaged, remove the quarantine flag:
+
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/OpenFileBot.app
+  ```
+
+- On recent macOS versions, you can also allow the app under **System Settings → Privacy & Security → Open Anyway**.
+
+A portable `openfilebot_<version>-portable-macos-arm64.tar.gz` is also available. Extract it and run `OpenFileBot.app` from anywhere. It includes its own Java runtime, so no system Java installation is required.
+
+macOS builds are Apple Silicon only for now. Intel Macs, signed builds, and notarized builds are not yet available.
+
 
 ## Screenshots
 
@@ -90,15 +109,18 @@ Portable packages:
 - Linux `aarch64`: `*-portable-linux-aarch64.tar.gz` (requires an installed Java 21 runtime)
 - Linux `x86_64`: `*-portable-linux-x86_64.tar.gz` (requires an installed Java 21 runtime)
 - Windows `x64`: `*-portable-win64.zip` (jpackage app-image with bundled Java runtime, no Java installation required; extract and run `OpenFileBot.exe`, all settings and caches are kept in the `data` folder next to it)
+- macOS `arm64`: `*-portable-macos-arm64.tar.gz` (jpackage app-image with bundled Java runtime, no Java installation required)
 
 Installer packages (from current pipeline):
 
 - Debian package (`.deb`) is built on `ubuntu-latest`.
 - Windows installer (`.msi`) is built on `windows-latest` in the manual release workflow.
+- macOS disk image (`.dmg`) is built on `macos-15` in the manual release workflow.
 - Based on the current workflow runners, the practical installer targets are:
 
 - Debian `amd64`, `i386`, `armhf`
 - Windows `x64`
+- macOS `arm64` (Apple Silicon)
 
 ## AI-Assisted Development
 

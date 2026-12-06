@@ -145,16 +145,12 @@ jobs:
         run: |
           choco install ant wixtoolset --no-progress -y
 
-      - name: Switch JavaFX classifier to Windows
-        shell: pwsh
-        run: |
-          (Get-Content ivy.xml -Raw).Replace('m:classifier="linux"', 'm:classifier="win"') | Set-Content ivy.xml -NoNewline
-
       - name: Build fatjar
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/org/apache/ivy/ivy/2.5.2/ivy-2.5.2.jar" -OutFile "ivy.jar"
+          Invoke-WebRequest -Uri "https://repo1.maven.org/maven2/org/apache/ivy/ivy/2.5.3/ivy-2.5.3.jar" -OutFile "ivy.jar"
           $antArgs = @(
+            '-Djavafx.classifier=win',
             '-lib',
             'ivy.jar',
             "-Dapplication.version=$env:RELEASE_VERSION",
@@ -296,9 +292,69 @@ jobs:
             dist/*.msi
             dist/*-portable-win64.zip
 
+  macos-installer-build:
+    runs-on: macos-15
+    needs: release-build
+
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Derive release version from tag
+        run: |
+          TAG_VERSION="${{ inputs.tag }}"
+          TAG_VERSION="${TAG_VERSION#v}"
+
+          if ! echo "$TAG_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "Invalid tag/version '${{ inputs.tag }}' (normalized: $TAG_VERSION). Expected e.g. 0.9.1 or v0.9.1"
+            exit 1
+          fi
+
+          echo "RELEASE_VERSION=$TAG_VERSION" >> "$GITHUB_ENV"
+          echo "Release version: $TAG_VERSION"
+
+      - name: Install Ant and Ivy
+        run: |
+          ant -version >/dev/null 2>&1 || brew install ant
+          curl -fL -o ivy.jar https://repo1.maven.org/maven2/org/apache/ivy/ivy/2.5.3/ivy-2.5.3.jar
+
+      - name: Build fatjar and macOS packages
+        run: |
+          chmod +x installer/mac/package.sh
+          ant -Djavafx.classifier=mac-aarch64 -lib ivy.jar -Dapplication.version="${RELEASE_VERSION}" clean resolve mac
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: openfilebot-macos-installer-${{ inputs.tag }}
+          if-no-files-found: error
+          path: |
+            dist/*-macos-arm64.dmg
+            dist/*-portable-macos-arm64.tar.gz
+
+      - name: Publish macOS packages to GitHub Release
+        if: inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          prerelease: ${{ inputs.prerelease }}
+          files: |
+            dist/*-macos-arm64.dmg
+            dist/*-portable-macos-arm64.tar.gz
+
   release-signatures:
     runs-on: ubuntu-latest
-    needs: [release-build, windows-installer-build]
+    needs: [release-build, windows-installer-build, macos-installer-build]
     if: inputs.publish_release
 
     steps:
@@ -314,6 +370,12 @@ jobs:
           name: openfilebot-windows-installer-${{ inputs.tag }}
           path: release-artifacts/windows
 
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: openfilebot-macos-installer-${{ inputs.tag }}
+          path: release-artifacts/macos
+
       - name: Import GPG signing key
         env:
           RELEASE_GPG_PRIVATE_KEY_B64: ${{ secrets.RELEASE_GPG_PRIVATE_KEY_B64 }}
@@ -326,6 +388,17 @@ jobs:
           RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
         run: |
           for f in release-artifacts/windows/*.msi release-artifacts/windows/*-portable-win64.zip; do
+            [ -f "$f" ] || continue
+            gpg --batch --yes --pinentry-mode loopback --passphrase "$RELEASE_GPG_PASSPHRASE" \
+              --local-user "$RELEASE_GPG_KEY_ID" --armor --detach-sign "$f"
+          done
+
+      - name: Sign macOS artifacts
+        env:
+          RELEASE_GPG_KEY_ID: ${{ secrets.RELEASE_GPG_KEY_ID }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          for f in release-artifacts/macos/*.dmg release-artifacts/macos/*-portable-macos-arm64.tar.gz; do
             [ -f "$f" ] || continue
             gpg --batch --yes --pinentry-mode loopback --passphrase "$RELEASE_GPG_PASSPHRASE" \
               --local-user "$RELEASE_GPG_KEY_ID" --armor --detach-sign "$f"
